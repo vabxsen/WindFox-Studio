@@ -1,0 +1,82 @@
+# Builds the Windows installers on a clean GitHub-hosted machine.
+# Runs for every version tag (v1.2.3) and on demand from the Actions tab.
+# The installers are uploaded as a workflow artifact; the release itself is
+# published separately, after the files have been checked.
+name: Build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tauri = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          if ($tag -ne $version -or $tag -ne $tauri) {
+            throw "Tag v$tag does not match package.json ($version) / tauri.conf.json ($tauri)"
+          }
+
+      - name: Install packages
+        run: npm ci
+
+      # The Rust side embeds the built UI, so build it before testing.
+      - name: Build the UI
+        run: npm run build
+
+      - name: Test
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+
+      - name: Lint
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+
+      - name: Build installers
+        run: npm run tauri build
+
+      - name: Collect files and checksums
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $release = "src-tauri/target/release"
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item "$release/bundle/nsis/WindFox Studio_${version}_x64-setup.exe" "out/WindFox-Studio-$version-Setup.exe"
+          Copy-Item "$release/bundle/msi/WindFox Studio_${version}_x64_en-US.msi" "out/WindFox-Studio-$version.msi"
+          Copy-Item "$release/windfox-studio.exe" "out/WindFox-Studio-$version-Portable.exe"
+          Get-ChildItem out -File | Sort-Object Name | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content -Encoding ascii out/SHA256SUMS.txt
+          Get-Content out/SHA256SUMS.txt
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WindFox-Studio-${{ env.VERSION }}
+          path: out/*
+          if-no-files-found: error
