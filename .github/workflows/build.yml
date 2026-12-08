@@ -69,9 +69,11 @@ jobs:
           Copy-Item "$release/bundle/nsis/WindFox Studio_${version}_x64-setup.exe" "out/WindFox-Studio-$version-Setup.exe"
           Copy-Item "$release/bundle/msi/WindFox Studio_${version}_x64_en-US.msi" "out/WindFox-Studio-$version.msi"
           Copy-Item "$release/windfox-studio.exe" "out/WindFox-Studio-$version-Portable.exe"
-          Get-ChildItem out -File | Sort-Object Name | ForEach-Object {
+          $sums = Get-ChildItem out -File | Sort-Object Name | ForEach-Object {
             "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
-          } | Set-Content -Encoding ascii out/SHA256SUMS.txt
+          }
+          # LF line endings so `sha256sum -c` works on Linux, macOS and Git Bash.
+          [IO.File]::WriteAllText("$PWD/out/SHA256SUMS.txt", ($sums -join "`n") + "`n")
           Get-Content out/SHA256SUMS.txt
           "VERSION=$version" >> $env:GITHUB_ENV
 

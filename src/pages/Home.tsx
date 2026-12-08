@@ -3,8 +3,7 @@ import { useState } from "react";
 import { categories, glyphs, recommendedApps } from "../catalog";
 import { AppGrid } from "../components/AppCard";
 import { EmptyState } from "../components/basics";
-import { HeroHeader } from "../components/HeroHeader";
-import { QuickActions } from "../components/QuickActions";
+import { HomeWelcome } from "../components/HomeWelcome";
 import { SelectorBar } from "../components/SelectorBar";
 import { useApp } from "../state";
 
@@ -20,16 +19,7 @@ export function HomePage() {
 
   return (
     <div className="page home-page">
-      <HeroHeader>
-        <div className="hero-text">
-          <div className="hero-subtitle">
-            <span className="type-body">Set up your Windows 11 PC</span>
-            <span className="hero-badge">v{__APP_VERSION__}</span>
-          </div>
-          <h1 className="type-title-large">WindFox Studio</h1>
-        </div>
-        <QuickActions />
-      </HeroHeader>
+      <HomeWelcome />
 
       <SelectorBar<Tab>
         label="Home view"

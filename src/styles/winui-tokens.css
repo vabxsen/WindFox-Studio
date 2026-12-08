@@ -64,8 +64,6 @@
   --caution-bg: #fff4ce;
   --critical: #c42b1c;
   --critical-bg: #fde7e9;
-
-  --hero-bg: linear-gradient(180deg, #ced8e4 0%, #d5dbe3 100%);
   /* Ring around logo badges: the app card's color over the content layer. */
   --badge-ring: #fbfbfb;
 }
@@ -108,8 +106,6 @@
   --caution-bg: #433519;
   --critical: #ff99a4;
   --critical-bg: #442726;
-
-  --hero-bg: #020b20;
   --badge-ring: #2b2b2b;
 }
 
