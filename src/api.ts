@@ -16,18 +16,34 @@ export type InstallState =
   | "installed"
   | "alreadyInstalled"
   | "rebootRequired"
-  | "failed";
+  | "failed"
+  | "cancelled";
+
+/** Where a running install is. Cancel is only offered before "installing". */
+export type InstallStage = "starting" | "downloading" | "installing";
 
 export interface InstallProgress {
   id: string;
   state: InstallState;
   message: string;
+  stage?: InstallStage;
+  /** Download progress from 0 to 1, when winget reports the download size. */
+  fraction?: number;
+  /** Bytes downloaded so far, the installer's size and the download speed. */
+  downloadedBytes?: number;
+  totalBytes?: number;
+  bytesPerSecond?: number;
+  /** UI only: the highest download progress seen, kept once installing starts. */
+  downloaded?: number;
+  /** UI only: Cancel was selected and the download is being stopped. */
+  cancelRequested?: boolean;
 }
 
 export interface InstallSummary {
   installed: number;
   alreadyInstalled: number;
   failed: number;
+  cancelled: number;
   rebootRequired: boolean;
   simulated: boolean;
 }
@@ -122,21 +138,57 @@ const mockListen = (event: string, handler: Handler): Unlisten => {
 };
 const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** Mock cancel requests: app IDs, or "*" for all. */
+const mockCancels = new Set<string>();
+const mockCancelled = (id: string) => mockCancels.has("*") || mockCancels.has(id);
+
 const mock = {
   installed: ["valve.steam", "7zip.7zip", "google.chrome", "microsoft.visualstudiocode"],
 
   async startInstall(ids: string[]) {
+    mockCancels.clear();
     ids.forEach((id) => mockEmit("install-progress", { id, state: "queued", message: "Waiting" }));
     const summary: InstallSummary = {
       installed: 0,
       alreadyInstalled: 0,
       failed: 0,
+      cancelled: 0,
       rebootRequired: false,
       simulated: true,
     };
-    for (const [i, id] of ids.entries()) {
-      mockEmit("install-progress", { id, state: "installing", message: "Installing…" });
-      await delay(1200);
+    const cancel = (id: string) => {
+      summary.cancelled++;
+      mockEmit("install-progress", { id, state: "cancelled", message: "Cancelled" });
+    };
+    apps: for (const [i, id] of ids.entries()) {
+      if (mockCancelled(id)) {
+        cancel(id);
+        continue;
+      }
+      const MB = 1024 * 1024;
+      const total = (180 + i * 1500) * MB;
+      mockEmit("install-progress", { id, state: "installing", stage: "starting", message: "Starting…" });
+      await delay(400);
+      for (let step = 0; step <= 8; step++) {
+        if (mockCancelled(id)) {
+          cancel(id);
+          continue apps;
+        }
+        const fraction = step / 8;
+        mockEmit("install-progress", {
+          id,
+          state: "installing",
+          stage: "downloading",
+          message: "Downloading",
+          fraction,
+          downloadedBytes: Math.round(total * fraction),
+          totalBytes: total,
+          bytesPerSecond: step < 8 ? 9.2 * MB : undefined,
+        });
+        await delay(350);
+      }
+      mockEmit("install-progress", { id, state: "installing", stage: "installing", message: "Installing…" });
+      await delay(700);
       const failed = i === 2;
       if (failed) summary.failed++;
       else summary.installed++;
@@ -146,6 +198,7 @@ const mock = {
         message: failed ? "Download failed (0x8A150008)" : "Simulated: nothing was installed",
       });
     }
+    mockCancels.clear();
     mockEmit("install-finished", summary);
   },
 
@@ -261,6 +314,9 @@ export const api = {
 
   startInstall: (ids: string[], simulate: boolean): Promise<void> =>
     isTauri ? invoke("start_install", { ids, simulate }) : (void mock.startInstall(ids), Promise.resolve()),
+  /** Cancels one app in the running batch, or all of them without an ID. */
+  cancelInstall: (id?: string): Promise<void> =>
+    isTauri ? invoke("cancel_install", { id: id ?? null }) : (mockCancels.add(id ?? "*"), Promise.resolve()),
 
   scanDrivers: async (): Promise<DriverScan> =>
     isTauri ? invoke<DriverScan>("scan_drivers") : (await delay(2500), mock.scan),

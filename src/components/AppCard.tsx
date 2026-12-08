@@ -24,7 +24,12 @@ export function AppCard({ app }: { app: CatalogApp }) {
   const selectable = !isInstalled && !busy;
 
   let status: Status | null = null;
-  if (job?.state === "installing") status = { key: "installing", text: "Installing…", tone: "neutral" };
+  if (job?.state === "installing")
+    status = {
+      key: "installing",
+      text: job.fraction !== undefined ? `Downloading ${Math.round(job.fraction * 100)}%` : job.message.startsWith("Downloading") ? "Downloading…" : "Installing…",
+      tone: "neutral",
+    };
   else if (job?.state === "queued") status = { key: "queued", text: "Waiting to install", tone: "neutral" };
   else if (job?.state === "failed") status = { key: "failed", text: "Install failed", tone: "critical", detail: job.message };
   else if (isInstalled) status = { key: "installed", text: "Installed", tone: "success" };

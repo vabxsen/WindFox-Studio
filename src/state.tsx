@@ -54,6 +54,8 @@ interface AppState {
   installRunning: boolean;
   installSummary: InstallSummary | null;
   startInstall: (ids: string[]) => Promise<void>;
+  /** Cancels one app, or every app that hasn't reached its installer yet. */
+  cancelInstall: (id?: string) => void;
 
   driverScan: DriverScan | null;
   driverPhase: DriverPhase;
@@ -157,7 +159,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // ---- installs
   useEffect(() => {
     const offProgress = api.onInstallProgress((p) =>
-      setJobs((prev) => new Map(prev).set(p.id, p)),
+      setJobs((prev) => {
+        // Remember how far the download got, so the overall bar doesn't slip
+        // back when winget moves from "Downloading 100%" to "Installing…".
+        const before = prev.get(p.id);
+        const downloaded =
+          p.state === "installing" ? Math.max(before?.state === "installing" ? (before.downloaded ?? 0) : 0, p.fraction ?? 0) : undefined;
+        // Keep "Cancelling…" until winget stops (or the installer has started,
+        // when it's too late to cancel).
+        const cancelRequested =
+          p.state === "installing" && p.stage !== "installing" && before?.cancelRequested ? true : undefined;
+        return new Map(prev).set(p.id, { ...p, downloaded, cancelRequested });
+      }),
     );
     const offFinished = api.onInstallFinished((summary) => {
       setInstallSummary(summary);
@@ -188,6 +201,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
+
+  const cancelInstall = useCallback((id?: string) => {
+    logInfo(`cancel requested: ${id ?? "all"}`);
+    setJobs((prev) => {
+      const next = new Map(prev);
+      for (const [key, job] of prev) {
+        if (id !== undefined && key !== id) continue;
+        // Waiting apps are skipped, so show them as cancelled right away.
+        if (job.state === "queued") next.set(key, { ...job, state: "cancelled", message: "Cancelled" });
+        else if (job.state === "installing" && job.stage !== "installing") next.set(key, { ...job, cancelRequested: true });
+      }
+      return next;
+    });
+    api.cancelInstall(id).catch((e) => logError("cancel_install failed", e));
+  }, []);
 
   // ---- drivers
   useEffect(
@@ -260,6 +288,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       installRunning,
       installSummary,
       startInstall,
+      cancelInstall,
       driverScan,
       driverPhase,
       driverError,
@@ -273,7 +302,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [
       ready, page, navigate, back, history.length, settings, updateSettings, installed,
       installedError, refreshInstalled, selected, toggleSelected, jobs, jobOrder,
-      installRunning, installSummary, startInstall, driverScan, driverPhase, driverError,
+      installRunning, installSummary, startInstall, cancelInstall, driverScan, driverPhase, driverError,
       driverJobs, driverRebootRequired, scanDrivers, installDrivers,
     ],
   );

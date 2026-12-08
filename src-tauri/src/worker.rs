@@ -4,12 +4,13 @@
 
 use crate::catalog::catalog;
 use crate::drivers::{restore, wua};
-use crate::ipc::{Reply, ReplyEnvelope, Request, RequestEnvelope};
+use crate::ipc::{cancel_event_name, CancelEvent, Reply, ReplyEnvelope, Request, RequestEnvelope};
 use crate::winget;
 use serde_json::json;
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
 use std::os::windows::io::AsRawHandle;
+use std::sync::Arc;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Com::{
     CoInitializeEx, CoInitializeSecurity, COINIT_MULTITHREADED, EOAC_DYNAMIC_CLOAKING,
@@ -41,12 +42,15 @@ pub fn run(args: &[String]) -> i32 {
         return 4;
     }
 
+    // Set by the UI to stop a download; without it, installs just can't be cancelled.
+    let cancel = cancel_event_name(&pipe).and_then(|name| CancelEvent::open(&name).ok()).map(Arc::new);
+
     let Ok(read_half) = file.try_clone() else { return 3 };
     let mut writer = file;
     for line in BufReader::new(read_half).lines() {
         let Ok(line) = line else { break };
         let Ok(envelope) = serde_json::from_str::<RequestEnvelope>(&line) else { continue };
-        handle_request(envelope, &mut writer);
+        handle_request(envelope, &mut writer, cancel.clone());
     }
     0
 }
@@ -77,12 +81,15 @@ fn send(writer: &mut File, id: u64, reply: Reply) {
     }
 }
 
-fn handle_request(envelope: RequestEnvelope, writer: &mut File) {
+fn handle_request(envelope: RequestEnvelope, writer: &mut File, cancel: Option<Arc<CancelEvent>>) {
     let id = envelope.id;
     let reply = match envelope.request {
         Request::InstallApp { app_id } => match catalog().find(&app_id) {
             Some(app) => {
-                let outcome = winget::run_install(app, false);
+                let check: winget::CancelCheck = Arc::new(move || cancel.as_ref().is_some_and(|e| e.is_set()));
+                let outcome = winget::run_install(app, false, check, |status| {
+                    send(writer, id, Reply::Progress { payload: json!(status) });
+                });
                 Reply::Done { payload: json!(outcome) }
             }
             None => Reply::Error { message: format!("'{app_id}' isn't in the app catalog") },

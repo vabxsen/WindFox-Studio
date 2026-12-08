@@ -19,6 +19,7 @@ use tauri_plugin_opener::OpenerExt;
 struct AppState {
     worker: Arc<WorkerClient>,
     installing: Arc<AtomicBool>,
+    cancels: Arc<installer::Cancels>,
 }
 
 #[tauri::command]
@@ -46,11 +47,20 @@ fn start_install(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>, s
     }
     let worker = state.worker.clone();
     let installing = state.installing.clone();
+    let cancels = state.cancels.clone();
     tauri::async_runtime::spawn(async move {
-        installer::run_batch(app, worker, ids, simulate).await;
+        installer::run_batch(app, worker, cancels, ids, simulate).await;
         installing.store(false, Ordering::SeqCst);
     });
     Ok(())
+}
+
+/// Cancels one app in the running batch, or all of them when `id` is missing.
+/// Apps already running their own installer are left to finish.
+#[tauri::command]
+fn cancel_install(state: State<'_, AppState>, id: Option<String>) {
+    let flagged = state.cancels.cancel(id.as_deref());
+    log::info!("cancel_install({}): {flagged} app(s) flagged", id.as_deref().unwrap_or("all"));
 }
 
 #[tauri::command]
@@ -144,6 +154,7 @@ pub fn run() {
         .manage(AppState {
             worker: Arc::new(WorkerClient::default()),
             installing: Arc::new(AtomicBool::new(false)),
+            cancels: Arc::new(installer::Cancels::default()),
         })
         .setup(|app| {
             log::info!(
@@ -164,6 +175,7 @@ pub fn run() {
             get_accent,
             get_installed,
             start_install,
+            cancel_install,
             scan_drivers,
             create_restore_point,
             install_drivers,

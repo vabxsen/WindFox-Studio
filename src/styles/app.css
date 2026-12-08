@@ -566,8 +566,9 @@ img { -webkit-user-drag: none; }
 
 .review-list {
   list-style: none;
-  padding: 0;
-  margin: 0 0 16px;
+  /* Room for the logos' 1.14 scale, which otherwise overflows and shows a scrollbar. */
+  padding: 2px 0;
+  margin: -2px 0 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -575,7 +576,6 @@ img { -webkit-user-drag: none; }
   overflow-y: auto;
 }
 .review-list li { display: flex; align-items: center; gap: 12px; }
-.review-list li .type-caption { margin-left: auto; }
 .review-list.compact { list-style: disc; padding-left: 20px; gap: 4px; }
 .review-list.compact li { display: list-item; }
 
@@ -650,8 +650,21 @@ img { -webkit-user-drag: none; }
   border: 1px solid var(--card-stroke);
   background: var(--card-fill);
 }
-.install-progress-text { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.install-row.state-failed .settings-card-description { color: var(--critical); }
+.install-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.install-progress-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* Install list rows, after the Microsoft Store's download list. */
+.install-row { align-items: flex-start; }
+.install-row .settings-card-icon { margin-top: 2px; }
+.install-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.install-row-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 20px; }
+.install-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.install-row-percent { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.install-row-main > .install-row-bar { width: 100%; }
+/* Keep "870 MB of 1,934 MB" from jumping as the digits change. */
+.install-row-detail { font-variant-numeric: tabular-nums; }
+.install-row.state-failed .install-row-detail { color: var(--critical); }
+/* Cancel sits beside the row's text, level with the app name. */
+.install-row-cancel { flex-shrink: 0; margin-top: -2px; }
 
 @media (max-width: 560px) {
   .settings-card { flex-wrap: wrap; }

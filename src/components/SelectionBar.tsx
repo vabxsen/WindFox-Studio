@@ -64,9 +64,6 @@ export function SelectionBar() {
                   <li key={a.id}>
                     <AppIcon name={a.name} id={a.id} size={24} />
                     <span className="type-body">{a.name}</span>
-                    <span className="type-caption text-tertiary">
-                      {a.source === "msstore" ? "Microsoft Store" : "winget"}
-                    </span>
                   </li>
                 ))}
               </ul>

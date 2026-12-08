@@ -84,5 +84,7 @@ export const glyphs = {
   maximize: "",
   restore: "",
   close: "",
+  cancel: "",
+  blocked: "",
   clear: "",
 };
