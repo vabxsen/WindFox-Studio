@@ -487,7 +487,7 @@ img { -webkit-user-drag: none; }
 .app-card.selectable:hover { background: var(--control-fill-secondary); }
 .app-card.selectable:active { background: var(--control-fill-tertiary); }
 .app-card.selected { border-color: var(--accent-fill); box-shadow: inset 0 0 0 1px var(--accent-fill); }
-.app-card-icon { margin: 12px 0 0 8px; display: flex; }
+.app-card-icon { position: relative; margin: 12px 0 0 8px; display: flex; }
 .app-card-text { display: flex; flex-direction: column; gap: 2px; margin-top: 11px; min-width: 0; }
 .app-card-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app-card-description {
@@ -496,24 +496,42 @@ img { -webkit-user-drag: none; }
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.app-card.has-strip .app-card-description { -webkit-line-clamp: 1; }
 .app-card-check { position: absolute; top: 10px; right: 10px; }
-.app-card-strip {
+
+/* Install state: a 16px badge on the logo, after WinUI's InfoBadge, with a
+   2px ring in the card color so it separates from any logo. */
+.logo-badge {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 4px 8px;
-  border-radius: 0 0 7px 7px;
-  text-align: center;
+  right: -6px;
+  bottom: -6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-on-accent);
+  box-shadow: 0 0 0 2px var(--badge-ring);
 }
-.app-card-strip.tone-success { background: var(--success-bg); color: var(--success); }
-.app-card-strip.tone-critical { background: var(--critical-bg); color: var(--critical); }
-.app-card-strip.tone-neutral { background: var(--subtle-fill-secondary); color: var(--text-secondary); }
-.app-card-strip.tone-accent {
-  background: color-mix(in srgb, var(--accent-fill) 16%, transparent);
-  color: var(--accent-text);
+.badge-installed { background: var(--success); }
+.badge-failed { background: var(--critical); }
+.badge-queued { background: var(--text-secondary); }
+.badge-installing { background: var(--badge-ring); }
+.logo-badge-bang { font: 700 11px/1 var(--font-text); }
+.logo-badge-ring {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent-fill) 25%, transparent);
+  border-top-color: var(--accent-fill);
+  animation: badge-spin 900ms linear infinite;
 }
+@keyframes badge-spin { to { transform: rotate(360deg); } }
+
+.app-card-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-card-status.tone-success { color: var(--success); }
+.app-card-status.tone-critical { color: var(--critical); }
+.app-card-status.tone-neutral { color: var(--text-secondary); }
 
 @media (max-width: 640px) {
   .app-grid > .app-card { width: 100%; height: 120px; }

@@ -1,9 +1,20 @@
 import { Tooltip } from "@fluentui/react-components";
-import type { CatalogApp } from "../catalog";
+import { glyphs, type CatalogApp } from "../catalog";
 import { useApp } from "../state";
-import { AppIcon, CheckMark } from "./basics";
+import { AppIcon, CheckMark, Glyph } from "./basics";
 
-/** 300×96 card, after WinUI Gallery's ControlItemTemplate. */
+type Status = {
+  key: "installed" | "installing" | "queued" | "failed";
+  text: string;
+  tone: "success" | "neutral" | "critical";
+  detail?: string;
+};
+
+/**
+ * 300×96 card, after WinUI Gallery's ControlItemTemplate. Install state is a
+ * small badge on the logo (like WinUI's InfoBadge) plus a status line that
+ * takes the description's place.
+ */
 export function AppCard({ app }: { app: CatalogApp }) {
   const { installed, selected, toggleSelected, jobs } = useApp();
   const isInstalled = installed?.has(app.id.toLowerCase()) ?? false;
@@ -12,20 +23,22 @@ export function AppCard({ app }: { app: CatalogApp }) {
   const isSelected = selected.includes(app.id);
   const selectable = !isInstalled && !busy;
 
-  let strip: { text: string; tone: string } | null = null;
-  if (job?.state === "installing") strip = { text: "Installing…", tone: "accent" };
-  else if (job?.state === "queued") strip = { text: "Waiting to install", tone: "neutral" };
-  else if (job?.state === "failed") strip = { text: "Install failed", tone: "critical" };
-  else if (isInstalled) strip = { text: "Installed", tone: "success" };
+  let status: Status | null = null;
+  if (job?.state === "installing") status = { key: "installing", text: "Installing…", tone: "neutral" };
+  else if (job?.state === "queued") status = { key: "queued", text: "Waiting to install", tone: "neutral" };
+  else if (job?.state === "failed") status = { key: "failed", text: "Install failed", tone: "critical", detail: job.message };
+  else if (isInstalled) status = { key: "installed", text: "Installed", tone: "success" };
+
+  const tooltip = status?.detail ?? app.description;
 
   return (
     <div
       role="checkbox"
       aria-checked={isSelected}
       aria-disabled={!selectable}
-      aria-label={`${app.name}. ${app.description}`}
+      aria-label={`${app.name}. ${status ? `${status.text}. ` : ""}${tooltip}`}
       tabIndex={selectable ? 0 : -1}
-      className={`app-card ${isSelected ? "selected" : ""} ${selectable ? "selectable" : ""} ${strip ? "has-strip" : ""}`}
+      className={`app-card ${isSelected ? "selected" : ""} ${selectable ? "selectable" : ""}`}
       onClick={() => selectable && toggleSelected(app.id)}
       onKeyDown={(e) => {
         if (selectable && (e.key === " " || e.key === "Enter")) {
@@ -36,11 +49,23 @@ export function AppCard({ app }: { app: CatalogApp }) {
     >
       <span className="app-card-icon">
         <AppIcon name={app.name} id={app.id} />
+        {status && (
+          <span className={`logo-badge badge-${status.key}`} aria-hidden>
+            {status.key === "installed" && <Glyph g={glyphs.check} size={9} />}
+            {status.key === "queued" && <Glyph g={""} size={9} />}
+            {status.key === "failed" && <span className="logo-badge-bang">!</span>}
+            {status.key === "installing" && <span className="logo-badge-ring" />}
+          </span>
+        )}
       </span>
       <span className="app-card-text">
         <span className="type-body-strong app-card-title">{app.name}</span>
-        <Tooltip content={app.description} relationship="description" withArrow>
-          <span className="type-caption text-secondary app-card-description">{app.description}</span>
+        <Tooltip content={tooltip} relationship="description" withArrow>
+          {status ? (
+            <span className={`type-caption app-card-status tone-${status.tone}`}>{status.text}</span>
+          ) : (
+            <span className="type-caption text-secondary app-card-description">{app.description}</span>
+          )}
         </Tooltip>
       </span>
       {selectable && (
@@ -48,7 +73,6 @@ export function AppCard({ app }: { app: CatalogApp }) {
           <CheckMark checked={isSelected} />
         </span>
       )}
-      {strip && <span className={`app-card-strip tone-${strip.tone} type-caption`}>{strip.text}</span>}
     </div>
   );
 }
