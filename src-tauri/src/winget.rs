@@ -462,7 +462,11 @@ pub fn run_install(
 
 /// IDs (lower-case) of packages winget can see as installed.
 pub fn installed_ids() -> anyhow::Result<HashSet<String>> {
-    let path = std::env::temp_dir().join(format!("windfox-export-{}.json", std::process::id()));
+    // A file per call: two checks at once (say, at startup and right after an
+    // install) must not read or delete each other's file.
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("windfox-export-{}-{n}.json", std::process::id()));
     let output = Command::new("winget")
         .arg("export")
         .arg("-o")

@@ -30,7 +30,7 @@ function DriverStatus({ job }: { job?: DriverProgress }) {
 }
 
 function GpuCard({ gpu }: { gpu: Gpu }) {
-  const { startInstall, navigate, installed } = useApp();
+  const { startInstall, navigate, installed, installRunning } = useApp();
   const toolInstalled = gpu.tool?.wingetId ? installed?.has(gpu.tool.wingetId.toLowerCase()) : false;
   const details = [gpu.driverVersion && `Driver ${gpu.driverVersion}`, gpu.driverDate].filter(Boolean).join(" · ");
   return (
@@ -48,6 +48,7 @@ function GpuCard({ gpu }: { gpu: Gpu }) {
           <span className="type-caption text-secondary">{gpu.tool.name} is installed</span>
         ) : gpu.tool.wingetId ? (
           <Button
+            disabled={installRunning}
             onClick={() => {
               void startInstall([gpu.tool!.wingetId!]);
               navigate({ name: "install" });

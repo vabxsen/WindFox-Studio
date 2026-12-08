@@ -1,6 +1,7 @@
 import { FluentProvider } from "@fluentui/react-components";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, appWindow, DEFAULT_ACCENT, isTauri, logError, type Accent } from "./api";
+import { CloseGuard } from "./components/CloseGuard";
 import { SelectionBar } from "./components/SelectionBar";
 import { AppsPage } from "./pages/Apps";
 import { DriversPage } from "./pages/Drivers";
@@ -70,7 +71,16 @@ function Shell() {
       content = <WelcomePage />;
       break;
     case "apps":
-      content = <AppsPage key={JSON.stringify(page)} category={page.category} query={page.query} suggested={page.suggested} />;
+      // One key for all searches, so typing updates the results in place
+      // instead of rebuilding the page (and replaying its entrance) per key.
+      content = (
+        <AppsPage
+          key={page.query !== undefined ? "search" : JSON.stringify(page)}
+          category={page.category}
+          query={page.query}
+          suggested={page.suggested}
+        />
+      );
       break;
     case "install":
       content = <InstallPage />;
@@ -94,6 +104,7 @@ function Shell() {
           {showSelectionBar && <SelectionBar />}
         </main>
       </div>
+      <CloseGuard />
     </div>
   );
 }

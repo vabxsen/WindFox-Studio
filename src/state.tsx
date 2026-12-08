@@ -183,9 +183,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshInstalled]);
 
+  const installRunningRef = useRef(installRunning);
+  installRunningRef.current = installRunning;
   const startInstall = useCallback(
     async (ids: string[]) => {
-      if (ids.length === 0) return;
+      // One batch at a time: starting another would replace the list on the
+      // Install page while the first batch keeps running.
+      if (ids.length === 0 || installRunningRef.current) return;
+      installRunningRef.current = true;
       setJobs(new Map(ids.map((id) => [id, { id, state: "queued", message: "Waiting" }])));
       setJobOrder(ids);
       setInstallSummary(null);

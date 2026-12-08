@@ -358,7 +358,18 @@ export function logInfo(text: string) {
 export const appWindow = {
   minimize: () => isTauri && getCurrentWindow().minimize(),
   toggleMaximize: () => isTauri && getCurrentWindow().toggleMaximize(),
-  close: () => (isTauri ? getCurrentWindow().close() : undefined),
+  /** Asks to close; close-request handlers may stop it. */
+  close: () => (isTauri ? getCurrentWindow().close() : void mockCloseRequested()),
+  /** Closes without asking. */
+  destroy: () => (isTauri ? getCurrentWindow().destroy() : undefined),
+  /** Runs when the window is about to close (close button, Alt+F4, taskbar). Call `prevent` to keep it open. */
+  onCloseRequested(handler: (prevent: () => void) => void): () => void {
+    if (!isTauri) {
+      mockCloseHandlers.add(handler);
+      return () => mockCloseHandlers.delete(handler);
+    }
+    return later(getCurrentWindow().onCloseRequested((event) => handler(() => event.preventDefault())));
+  },
   setTheme: (theme: "light" | "dark" | null) => isTauri && getCurrentWindow().setTheme(theme),
   async isMaximized() {
     return isTauri ? getCurrentWindow().isMaximized() : false;
@@ -368,16 +379,31 @@ export const appWindow = {
       window.addEventListener("resize", handler);
       return () => window.removeEventListener("resize", handler);
     }
-    let unlisten: Unlisten | undefined;
-    getCurrentWindow().onResized(handler).then((fn) => (unlisten = fn));
-    return () => unlisten?.();
+    return later(getCurrentWindow().onResized(handler));
   },
   onFocusChanged(handler: (focused: boolean) => void): () => void {
     if (!isTauri) return () => {};
-    let unlisten: Unlisten | undefined;
-    getCurrentWindow()
-      .onFocusChanged(({ payload }) => handler(payload))
-      .then((fn) => (unlisten = fn));
-    return () => unlisten?.();
+    return later(getCurrentWindow().onFocusChanged(({ payload }) => handler(payload)));
   },
 };
+
+/** Turns a pending unlisten into a sync one that also works if called before it resolves. */
+function later(pending: Promise<Unlisten>): () => void {
+  let unlisten: Unlisten | undefined;
+  let cancelled = false;
+  pending.then((fn) => {
+    if (cancelled) fn();
+    else unlisten = fn;
+  });
+  return () => {
+    cancelled = true;
+    unlisten?.();
+  };
+}
+
+const mockCloseHandlers = new Set<(prevent: () => void) => void>();
+function mockCloseRequested() {
+  let prevented = false;
+  mockCloseHandlers.forEach((h) => h(() => (prevented = true)));
+  if (!prevented) console.info("mock: window closed");
+}
