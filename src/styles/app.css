@@ -365,16 +365,12 @@ img { -webkit-user-drag: none; }
 .tile:hover::after { background: var(--subtle-fill-secondary); }
 .tile:active::after { background: var(--subtle-fill-tertiary); }
 .tile.selected { border-color: var(--accent-fill); box-shadow: inset 0 0 0 1px var(--accent-fill); }
+/* Plain outline icon in the text color, as in Windows Settings. */
 .tile-icon {
-  width: 36px;
   height: 36px;
-  border-radius: 8px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent-light1), var(--accent-dark1));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  color: var(--text-primary);
 }
 .tile-text { display: flex; flex-direction: column; gap: 4px; }
 .tile-corner-glyph { position: absolute; right: 12px; bottom: 12px; color: var(--text-secondary); }

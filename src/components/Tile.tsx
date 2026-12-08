@@ -22,7 +22,7 @@ export function Tile({ glyph, title, description, onClick, selected, external }:
       aria-checked={toggle ? selected : undefined}
     >
       <span className="tile-icon">
-        <Glyph g={glyph} size={18} />
+        <Glyph g={glyph} size={24} />
       </span>
       <span className="tile-text">
         <span className="type-body-strong">{title}</span>
